@@ -354,36 +354,44 @@ class LocalDandisetExplorer:
             return {}
         return json.loads(self.registry_path.read_text(encoding="utf-8"))
 
+    def _registration_roots(self) -> tuple[Path, ...]:
+        configured = os.environ.get("DANDI_MCP_DATA_ROOTS", "")
+        roots = [Path(part).expanduser() for part in configured.split(os.pathsep) if part]
+        if not roots:
+            roots.append(Path.cwd())
+        roots.append(self.storage.config.downloads_dir)
+        resolved = (root.resolve() for root in roots)
+        return tuple(root for root in resolved if root != root.parent)
+
+    def _registered_directory(self, value: str) -> Path:
+        candidate = Path(value).expanduser().resolve()
+        if not any(candidate.is_relative_to(base) for base in self._registration_roots()):
+            raise ValueError("Dataset directory is outside DANDI_MCP_DATA_ROOTS")
+        if not candidate.is_dir():
+            raise ValueError("Dataset directory does not exist")
+        return candidate
+
     def _resolve_registration_path(self, *, path: str | None, dandiset_id: str | None) -> Path:
         if path:
-            root = Path(path).expanduser().resolve()
-            if not root.exists() or not root.is_dir():
-                raise ValueError(f"Local Dandiset path does not exist or is not a directory: {root}")
-            return root
+            return self._registered_directory(path)
         if not dandiset_id:
-            raise ValueError("Provide either path or dandiset_id")
-        candidates = self._candidate_roots(dandiset_id)
-        for candidate in candidates:
-            if candidate.exists() and candidate.is_dir():
-                return candidate.resolve()
-        raise ValueError(
-            "Could not locate a local Dandiset directory for "
-            f"{dandiset_id}. Provide path explicitly or set DANDI_MCP_DATA_ROOTS."
-        )
-
-    def _candidate_roots(self, dandiset_id: str) -> list[Path]:
+            raise ValueError("Provide a dataset identifier or path")
         clean = _clean_dandiset_id(dandiset_id)
         names = [clean, f"DANDI-{clean}", f"DANDI_{clean}"]
-        search_roots = [Path.cwd(), Path.cwd().parent, self.storage.config.downloads_dir]
-        env_roots = os.environ.get("DANDI_MCP_DATA_ROOTS", "")
-        search_roots.extend(Path(part).expanduser() for part in env_roots.split(os.pathsep) if part)
-        return [root / name for root in search_roots for name in names]
+        for root in self._registration_roots():
+            for name in names:
+                if not name or Path(name).name != name or name in {".", ".."}:
+                    continue
+                candidate = (root / name).resolve()
+                if candidate.is_relative_to(root) and candidate.is_dir():
+                    return candidate
+        raise ValueError("Dataset not found. Check DANDI_MCP_DATA_ROOTS and the dataset identifier.")
 
     def _build_manifest(
         self, root: Path, *, dandiset_id: str | None = None, version: str | None = None
     ) -> dict[str, Any]:
         dandiset_yaml = root / "dandiset.yaml"
-        metadata = _read_yaml(dandiset_yaml) if dandiset_yaml.exists() else {}
+        metadata = _read_yaml(dandiset_yaml) if not dandiset_yaml.is_symlink() and dandiset_yaml.is_file() else {}
         inferred_id = _clean_dandiset_id(
             dandiset_id
             or str(metadata.get("identifier") or metadata.get("id") or root.name).split("/")[-1]
@@ -396,7 +404,7 @@ class LocalDandisetExplorer:
         sessions: set[str] = set()
         modalities: set[str] = set()
         total_size = 0
-        for path in sorted(item for item in root.rglob("*") if item.is_file()):
+        for path in sorted(item for item in root.rglob("*") if not item.is_symlink() and item.is_file()):
             rel = path.relative_to(root).as_posix()
             stat = path.stat()
             file_type = _file_type(path)
@@ -457,7 +465,7 @@ class LocalDandisetExplorer:
         if not manifest_path.exists():
             raise ValueError(f"No local manifest found for dataset_key: {dataset_key}")
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        root = Path(manifest["root_path"])
+        root = self._registered_directory(manifest["root_path"])
         return ResolvedDataset(key=key, path=root, manifest=manifest)
 
     def _match_dataset_key(self, value: str, registry: dict[str, Any]) -> str:

@@ -6,7 +6,8 @@ from ibl_mcp.local_explorer import LocalIBLExplorer
 from ibl_mcp.storage import MCPStorage, StorageConfig
 
 
-def test_local_ibl_explorer_indexes_alf_dataset(tmp_path: Path) -> None:
+def test_local_ibl_explorer_indexes_alf_dataset(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("IBL_MCP_DATA_ROOTS", str(tmp_path))
     dataset_root = tmp_path / "ibl-session"
     alf_dir = dataset_root / "sub-mouse1" / "ses-2020-01-01" / "alf"
     probe_dir = dataset_root / "sub-mouse1" / "ses-2020-01-01" / "alf" / "probe00"

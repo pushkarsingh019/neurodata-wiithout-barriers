@@ -35,11 +35,11 @@ class LocalLLMClient:
                 response = client.get(f"{self.config.llm_base_url}/models")
                 response.raise_for_status()
                 data = response.json()
-        except Exception as exc:  # pragma: no cover - depends on user runtime
+        except Exception:  # pragma: no cover - depends on user runtime
             return {
                 "status": "unavailable",
                 "base_url": self.config.llm_base_url,
-                "error": str(exc),
+                "error": "Local model service unavailable.",
             }
         return {
             "status": "ready",

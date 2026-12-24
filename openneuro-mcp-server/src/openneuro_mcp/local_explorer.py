@@ -217,7 +217,7 @@ class LocalOpenNeuroExplorer:
         files = []
         total_size = 0
         type_counts: Counter[str] = Counter()
-        for path in sorted(item for item in root.rglob("*") if item.is_file()):
+        for path in sorted(item for item in root.rglob("*") if not item.is_symlink() and item.is_file()):
             rel = path.relative_to(root).as_posix()
             stat = path.stat()
             classified = classify_file(rel, size=stat.st_size)
@@ -274,22 +274,37 @@ class LocalOpenNeuroExplorer:
         structure = parse_events_tsv(task, path.read_text(encoding="utf-8"))
         return {"path": record["path"], "task": task, "row_count": _tsv_row_count(path), "columns": structure.event_columns, "trial_type_values": structure.trial_type_values}
 
+    def _registration_roots(self) -> tuple[Path, ...]:
+        configured = os.environ.get("OPENNEURO_MCP_DATA_ROOTS", "")
+        roots = [Path(part).expanduser() for part in configured.split(os.pathsep) if part]
+        if not roots:
+            roots.append(Path.cwd())
+        roots.append(self.storage.config.downloads_dir)
+        resolved = (root.resolve() for root in roots)
+        return tuple(root for root in resolved if root != root.parent)
+
+    def _registered_directory(self, value: str) -> Path:
+        candidate = Path(value).expanduser().resolve()
+        if not any(candidate.is_relative_to(base) for base in self._registration_roots()):
+            raise ValueError("Dataset directory is outside OPENNEURO_MCP_DATA_ROOTS")
+        if not candidate.is_dir():
+            raise ValueError("Dataset directory does not exist")
+        return candidate
+
     def _resolve_registration_path(self, path: str | None, dataset_id: str | None) -> Path:
         if path:
-            root = Path(path).expanduser().resolve()
-            if not root.is_dir():
-                raise ValueError(f"Local dataset path does not exist: {root}")
-            return root
+            return self._registered_directory(path)
         if not dataset_id:
-            raise ValueError("Provide either path or dataset_id")
-        roots = [Path.cwd(), Path.cwd().parent, self.storage.config.downloads_dir]
-        roots.extend(Path(part).expanduser() for part in os.environ.get("OPENNEURO_MCP_DATA_ROOTS", "").split(os.pathsep) if part)
-        for root in roots:
-            for name in [dataset_id, dataset_id.replace(":", "_")]:
-                candidate = root / name
-                if candidate.is_dir():
-                    return candidate.resolve()
-        raise ValueError(f"Could not locate local OpenNeuro dataset {dataset_id}; provide path explicitly.")
+            raise ValueError("Provide a dataset identifier or path")
+        names = [dataset_id, dataset_id.replace(":", "_")]
+        for root in self._registration_roots():
+            for name in names:
+                if not name or Path(name).name != name or name in {".", ".."}:
+                    continue
+                candidate = (root / name).resolve()
+                if candidate.is_relative_to(root) and candidate.is_dir():
+                    return candidate
+        raise ValueError("Dataset not found. Check OPENNEURO_MCP_DATA_ROOTS and the dataset identifier.")
 
     def _registry(self) -> dict[str, Any]:
         return json.loads(self.registry_path.read_text(encoding="utf-8")) if self.registry_path.exists() else {}
@@ -307,7 +322,7 @@ class LocalOpenNeuroExplorer:
                 raise ValueError(f"No unique registered local dataset matches {key}")
             key = matches[0]
         manifest = json.loads((self.local_dir / key / "manifest.json").read_text(encoding="utf-8"))
-        return ResolvedDataset(key=key, path=Path(manifest["root_path"]), manifest=manifest)
+        return ResolvedDataset(key=key, path=self._registered_directory(manifest["root_path"]), manifest=manifest)
 
     def _read_index(self, dataset_key: str) -> dict[str, Any]:
         path = self.local_dir / dataset_key / "index.json"

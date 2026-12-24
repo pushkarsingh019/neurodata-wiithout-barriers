@@ -60,7 +60,7 @@ def resolve_dataset(payload: DatasetResolveRequest) -> DatasetResolveResponse:
     try:
         return service().resolve(payload.value)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail="Invalid dataset reference") from exc
 
 
 @app.get("/api/dandi/{dandiset_id}")
@@ -73,7 +73,7 @@ def get_dataset(provider: str, dataset_id: str, version: str = "draft") -> objec
     try:
         return service().dataset_page(normalize_provider(provider), dataset_id, version=version)
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail="Dataset service unavailable") from exc
 
 
 @app.get("/api/dandi/{dandiset_id}/variables", response_model=VariableInventory)
@@ -86,7 +86,7 @@ def get_provider_variables(provider: str, dataset_id: str, version: str = "draft
     try:
         return service().variables(normalize_provider(provider), dataset_id, version=version)
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail="Dataset service unavailable") from exc
 
 
 @app.post("/api/dandi/{dandiset_id}/variables/explain", response_model=VariableExplainResponse)
@@ -107,7 +107,7 @@ def explain_provider_variable(provider: str, dataset_id: str, payload: VariableE
             version=payload.version,
         )
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail="Dataset service unavailable") from exc
 
 
 @app.post("/api/dandi/{dandiset_id}/index-local", response_model=IndexLocalResponse)
@@ -125,8 +125,8 @@ def index_provider_local(provider: str, dataset_id: str, payload: IndexLocalRequ
             version=payload.version,
             inspect_limit=payload.inspect_limit,
         )
-    except Exception as exc:
-        return IndexLocalResponse(status="error", message=str(exc))
+    except Exception:
+        return IndexLocalResponse(status="error", message="Could not index this local dataset")
 
 
 @app.post("/api/dandi/{dandiset_id}/download-sample", response_model=DownloadSampleResponse)
@@ -149,7 +149,7 @@ def provider_skill_status(provider: str, dataset_id: str, version: str = "draft"
     try:
         return service().skill_status(normalize_provider(provider), dataset_id, version=version)
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail="Dataset service unavailable") from exc
 
 
 @app.post("/api/dandi/{dandiset_id}/skill-prepare", response_model=SkillPrepareResponse)
@@ -162,7 +162,7 @@ def provider_prepare_skill(provider: str, dataset_id: str, version: str = "draft
     try:
         return service().prepare_skill_context(normalize_provider(provider), dataset_id, version=version)
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail="Dataset service unavailable") from exc
 
 
 @app.get("/api/dandi/{dandiset_id}/skill.zip")
@@ -180,7 +180,7 @@ def provider_download_skill(provider: str, dataset_id: str) -> FileResponse:
         try:
             path = service().write_skill_zip(normalized_provider, normalized_id)
         except Exception as exc:
-            raise HTTPException(status_code=404, detail=f"Cached skill download is not available yet: {exc}") from exc
+            raise HTTPException(status_code=404, detail="Cached skill download is not available yet") from exc
     return FileResponse(path, media_type="application/zip", filename=filename)
 
 

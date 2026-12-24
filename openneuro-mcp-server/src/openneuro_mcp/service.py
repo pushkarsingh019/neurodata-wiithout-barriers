@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 
 from openneuro_mcp.bids import (
     classify_file,
@@ -16,6 +17,21 @@ from openneuro_mcp.graph import NeuroscienceKnowledgeGraph
 from openneuro_mcp.models import Citation, DatasetMetadata, Modality, Species
 from openneuro_mcp.ontology import infer_modalities, infer_paradigms, infer_species
 from openneuro_mcp.storage import MCPStorage
+
+
+def _github_link(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = urlsplit(value)
+        host = (parsed.hostname or "").rstrip(".")
+    except ValueError:
+        return False
+    return (
+        parsed.scheme in {"https", "http"}
+        and parsed.username is None
+        and (host == "github.com" or host.endswith(".github.com"))
+    )
 
 
 class OpenNeuroSemanticService:
@@ -151,7 +167,7 @@ class OpenNeuroSemanticService:
         snapshot = self.client.get_snapshot(dataset_id, tag)
         description = parse_dataset_description(snapshot.get("description"))
         links = description.get("ReferencesAndLinks") or []
-        github = [link for link in links if isinstance(link, str) and "github.com" in link.lower()]
+        github = [link for link in links if _github_link(link)]
         return {"dataset_id": dataset_id, "tag": tag, "github_repositories": github, "all_references": links}
 
     def _metadata_from_raw(

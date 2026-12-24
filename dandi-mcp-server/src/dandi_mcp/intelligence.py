@@ -181,7 +181,10 @@ def extract_literature_links(metadata: dict[str, Any]) -> list[dict[str, Any]]:
         }
     for url in URL_RE.findall(text):
         clean_url = url.rstrip(".,;")
-        host = urlparse(clean_url).netloc.lower()
+        try:
+            host = (urlparse(clean_url).hostname or "").rstrip(".")
+        except ValueError:
+            continue
         kind = _literature_url_kind(host)
         if kind:
             links[(kind, clean_url)] = {
@@ -403,18 +406,20 @@ def _as_list(value: Any) -> list[Any]:
 
 
 def _literature_url_kind(host: str) -> str | None:
-    if "doi.org" in host:
-        return "doi_url"
-    if "pubmed" in host or "ncbi.nlm.nih.gov" in host:
-        return "pubmed"
-    if "semanticscholar.org" in host:
-        return "semantic_scholar"
-    if "github.com" in host:
-        return "github"
-    if "protocols.io" in host:
-        return "protocols_io"
-    if "biorxiv.org" in host or "medrxiv.org" in host:
-        return "preprint"
+    domains = {
+        "doi.org": "doi_url",
+        "ncbi.nlm.nih.gov": "pubmed",
+        "pubmed.gov": "pubmed",
+        "semanticscholar.org": "semantic_scholar",
+        "github.com": "github",
+        "protocols.io": "protocols_io",
+        "biorxiv.org": "preprint",
+        "medrxiv.org": "preprint",
+    }
+    host = host.lower().rstrip(".")
+    for domain, kind in domains.items():
+        if host == domain or host.endswith("." + domain):
+            return kind
     return None
 
 

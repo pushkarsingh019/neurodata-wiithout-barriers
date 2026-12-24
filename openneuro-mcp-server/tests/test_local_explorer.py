@@ -20,7 +20,8 @@ def _write_sample_bids(root: Path) -> None:
     )
 
 
-def test_local_openneuro_explorer_indexes_bids_dataset(tmp_path: Path) -> None:
+def test_local_openneuro_explorer_indexes_bids_dataset(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("OPENNEURO_MCP_DATA_ROOTS", str(tmp_path))
     dataset_root = tmp_path / "ds-test"
     dataset_root.mkdir()
     _write_sample_bids(dataset_root)

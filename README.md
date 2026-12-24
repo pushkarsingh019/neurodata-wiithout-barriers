@@ -114,3 +114,13 @@ mkdocs serve
 ```
 
 Start with [docs/index.md](docs/index.md), then read [docs/getting-started.md](docs/getting-started.md), [docs/shared-local-explorer.md](docs/shared-local-explorer.md), [docs/reference/tool-compatibility.md](docs/reference/tool-compatibility.md), and the provider guides under [docs/mcps](docs/mcps).
+
+## Local dataset access
+
+Local indexing accepts datasets under the current working directory or the provider's downloads folder. To index other directories, set the relevant environment variable before starting the server.
+
+- DANDI uses `DANDI_MCP_DATA_ROOTS`.
+- OpenNeuro uses `OPENNEURO_MCP_DATA_ROOTS`.
+- IBL uses `IBL_MCP_DATA_ROOTS`.
+
+Use absolute directory names separated by the platform path separator. Configured roots replace the working directory in this list. The downloads folder remains available. A filesystem root is never accepted. If an existing registration is outside these directories, add its parent directory to the list before reopening it.

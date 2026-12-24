@@ -21,10 +21,24 @@ def _explorer(tmp_path: Path) -> LocalDandisetExplorer:
     return LocalDandisetExplorer(storage)
 
 
+@pytest.fixture(autouse=True)
+def local_data_roots(monkeypatch, tmp_path: Path):
+    import os
+
+    monkeypatch.setenv("DANDI_MCP_DATA_ROOTS", os.pathsep.join([str(tmp_path), str(SAMPLE_DANDISET)]))
+
+
 def test_register_and_browse_local_dandiset(tmp_path: Path) -> None:
     explorer = _explorer(tmp_path)
 
-    registered = explorer.register(path=str(SAMPLE_DANDISET))
+    # Manifest indexing needs filenames and metadata, not external NWB downloads.
+    dataset = tmp_path / "001097"
+    for subject in ("sub-m541", "sub-m542"):
+        directory = dataset / subject
+        directory.mkdir(parents=True)
+        (directory / f"{subject}_behavior.nwb").touch()
+    (dataset / "dandiset.yaml").write_text("identifier: DANDI:001097\n")
+    registered = explorer.register(path=str(dataset))
     summary = explorer.summarize(registered["dataset_key"])
     files = explorer.list_files(registered["dataset_key"], file_type="nwb")
     browse = explorer.browse(registered["dataset_key"])
@@ -57,6 +71,7 @@ def test_inspect_index_and_report_sample_nwb(tmp_path: Path) -> None:
     assert Path(report["report_path"]).exists()
 
 
+@pytest.mark.skipif(not SAMPLE_DANDISET.exists(), reason="sample Dandiset is not available")
 @pytest.mark.skipif(not HAS_PYNWB, reason="pynwb is required for sample NWB inspection")
 def test_extract_trials_reports_not_found_for_sample_without_trials(tmp_path: Path) -> None:
     explorer = _explorer(tmp_path)
