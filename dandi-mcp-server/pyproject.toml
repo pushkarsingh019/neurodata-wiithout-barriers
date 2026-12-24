@@ -3,7 +3,7 @@ name = "dandi-mcp-server"
 version = "0.1.0"
 description = "A read-only Model Context Protocol server for exploring DANDI Archive dandisets and assets."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{ name = "Paper Lineage CLI contributors" }]
 dependencies = [
   "h5py>=3.10.0",

@@ -115,6 +115,10 @@ mkdocs serve
 
 Start with [docs/index.md](docs/index.md), then read [docs/getting-started.md](docs/getting-started.md), [docs/shared-local-explorer.md](docs/shared-local-explorer.md), [docs/reference/tool-compatibility.md](docs/reference/tool-compatibility.md), and the provider guides under [docs/mcps](docs/mcps).
 
+## Python runtime
+
+The DANDI server and web backend require Python 3.11 or newer. The patched Numcodecs release used by the NWB tools requires Python 3.11.
+
 ## Local dataset access
 
 Local indexing accepts datasets under the current working directory or the provider's downloads folder. To index other directories, set the relevant environment variable before starting the server.
